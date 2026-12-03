@@ -29,10 +29,28 @@ jobs:
         run: |
           mkdir -p _site
           dl() { curl -fsSL "https://drive.usercontent.google.com/download?id=$1&export=download&confirm=t" -o "$2"; }
-          cp CNAME 404.html favicon.svg _site/
-          dl 1oIH1cnbupo3bveDk18GFnDg1uK7WIsck _site/index.html
+          cp CNAME 404.html favicon.svg favicon-48.png apple-touch-icon.png og-image.png _site/
+          # Homepage and llms.txt: use the one file named exactly "index.html" / "llms.txt"
+          # in Drive "North4 HQ / Website", so a newly uploaded version goes live on the next build.
+          # Rename an old copy (e.g. "index (old).html") when uploading a new one.
+          # Falls back to the pinned file ID if the lookup finds zero or several matches.
+          pick() { python3 - "$1" "$2" <<'PY'
+          import html, re, sys, urllib.request
+          name, fallback = sys.argv[1], sys.argv[2]
+          try:
+              req = urllib.request.Request('https://drive.google.com/embeddedfolderview?id=1jCvf6tqxI2nHmaIXmb5drMK7rT68OtQ6', headers={'User-Agent': 'Mozilla/5.0'})
+              page = urllib.request.urlopen(req, timeout=60).read().decode('utf-8', 'replace')
+              ids = [m.group(1) for m in re.finditer(r'id="entry-([\w-]+)".*?class="flip-entry-title">(.*?)</div>', page, re.S) if html.unescape(m.group(2)).strip() == name]
+          except Exception as e:
+              print('lookup failed:', e, file=sys.stderr); ids = []
+          if len(ids) != 1:
+              print(f'{name}: found {len(ids)} matches, using pinned {fallback}', file=sys.stderr); ids = [fallback]
+          print(ids[0])
+          PY
+          }
+          dl "$(pick index.html 1nwCsNm6BopTy05aqgMDc9UBH1pH5Fq8l)" _site/index.html
           grep -q "North4 Agency" _site/index.html
-          dl 1DRlE0-mmzhFwfFUFmRKUwQD7GUt06GAo _site/llms.txt
+          dl "$(pick llms.txt 1EDqOsWiRdN5775_STY7z35fccL_sXxKu)" _site/llms.txt
           dl 1Q-H3scnrosDqk0u6WG1EOtdu29nffRi5 _site/robots.txt
           dl 1MuKPDQx6cHsGG0rAwoXe3jtyogCoNQBy _site/bridge.html
           dl 169Vj_GTVRZrz-HA5uktqCu4slAiLQOCy build_site.py
